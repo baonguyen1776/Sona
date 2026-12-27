@@ -1,0 +1,92 @@
+# Operating System
+.DS_Store
+.AppleDouble
+.LSOverride
+Thumbs.db
+Desktop.ini
+
+# IDE & Editors
+.idea/
+.vscode/
+*.swp
+*.swo
+*~
+
+# Environment & Secrets
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+credentials.json
+secrets/
+
+# Build & Dependencies
+build/
+dist/
+out/
+.build/
+DerivedData/
+xcuserdata/
+node_modules/
+.venv/
+__pycache__/
+*.pyc
+
+# Logs & Temporary Files
+*.log
+logs/
+tmp/
+temp/
+.cache/
+
+# AI Models & Weights
+/models/
+*.onnx
+*.gguf
+*.safetensors
+*.pt
+*.pth
+*.mlmodelc
+
+# Audio & Video
+*.wav
+*.mp3
+*.m4a
+*.aac
+*.flac
+*.ogg
+*.opus
+*.caf
+*.mp4
+*.mov
+*.webm
+
+# Sona - Private Data
+/private/
+/recordings/
+/transcripts/
+/voice-profiles/
+/meeting-notes/
+/local-data/
+
+# Local Database
+*.db
+*.sqlite
+*.sqlite3
+*.sqlite-wal
+*.sqlite-shm
+*.sqlite3-wal
+*.sqlite3-shm
+*.db-wal
+*.db-shm
+*.db-journal
+*.sqlite-journal
+*.sqlite3-journal
+
+# Testing & Coverage
+coverage/
+.coverage
+.pytest_cache/
