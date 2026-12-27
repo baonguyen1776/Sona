@@ -18,6 +18,30 @@ The first test is a one-to-one call on Zoom for macOS and Google Meet in a named
 
 **Not in the first prototype:** a meeting service, bots, group speaker identification, Windows, mobile, accounts, billing or model training. Optional summaries are a separate experiment, not a prerequisite for testing calls.
 
+## Proposed audio paths
+
+This diagram describes behavior to test, not an implementation. Only the local participant installs Sona. The meeting app must select the virtual mic; there is no direct route from the physical mic to the call.
+
+```mermaid
+flowchart TD
+    Remote["Remote participant"] -->|English audio| Meeting["Zoom or Google Meet"]
+    Meeting -->|Incoming audio only| Capture["Meeting audio capture"]
+    Capture --> Captions["English to Vietnamese captions"]
+    Captions --> Screen["Local display"]
+
+    Mic["Physical mic"] -->|Hold to speak| PTT["Push-to-talk buffer"]
+    PTT -->|Release| Translate["Vietnamese to English"]
+    Translate --> Voice["Authorized voice synthesis"]
+    Voice --> Gate{"Playback allowed?"}
+    Cancel["Esc or fault"] -->|Block and clear queue| Gate
+    Gate -->|Yes| Virtual["Virtual mic"]
+    Gate -->|No| Silence["Silence"]
+    Virtual -->|Translated audio only| Meeting
+    Meeting -->|English reply| Remote
+```
+
+The playback gate represents the decision to send audio. Cancellation and faults must stop active output and discard pending speech. If the meeting client switches to a physical mic on its own, the gate cannot protect that path. Day 5 tests that case on the receiving device.
+
 ## First five days · v0.0.1 — Feasibility
 
 Use one research issue per experiment in the [feasibility milestone](https://github.com/baonguyen1776/Sona/milestone/1). Report the setup, sample count, result and decision there. Use existing tools and manual measurements first. The five days are a time limit, not a promise of a working demo. All thresholds below are proposed, not measured.

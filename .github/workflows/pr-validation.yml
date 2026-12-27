@@ -1,0 +1,117 @@
+name: PR validation
+
+on:
+  pull_request:
+    types:
+      - opened
+      - edited
+      - synchronize
+      - reopened
+      - labeled
+      - unlabeled
+      - assigned
+      - unassigned
+      - milestoned
+      - demilestoned
+      - ready_for_review
+
+permissions:
+  pull-requests: read
+
+concurrency:
+  group: pr-validation-${{ github.event.number }}
+  cancel-in-progress: true
+
+jobs:
+  validate:
+    name: PR metadata and evidence
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: List changed paths without checking out PR code
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.number }}
+        run: |
+          gh api --paginate "repos/$GITHUB_REPOSITORY/pulls/$PR_NUMBER/files?per_page=100" |
+            jq -se '[.[][] | .filename]' > "$RUNNER_TEMP/pr-files.json"
+
+      - name: Validate metadata and visual evidence
+        shell: python
+        env:
+          FILES_JSON: ${{ runner.temp }}/pr-files.json
+        run: |
+          import json, os, re, sys
+          from pathlib import Path
+
+          pr = json.loads(Path(os.environ["GITHUB_EVENT_PATH"]).read_text())["pull_request"]
+          paths = json.loads(Path(os.environ["FILES_JSON"]).read_text())
+          if not isinstance(paths, list) or len(paths) != pr.get("changed_files", len(paths)):
+              sys.exit("Incomplete changed-file list. Retry the check.")
+          errors = []
+          labels = {label["name"].lower() for label in pr.get("labels") or []}
+          rules = {
+              "docs": {"documentation"}, "feat": {"feature"}, "fix": {"bug"},
+              "research": {"research"}, "poc": {"research", "poc"},
+              "chore": {"chore"}, "refactor": {"refactor"}, "test": {"test"},
+          }
+          title = re.fullmatch(r"([a-z]+)(?:\([^)]+\))?!?: +\S.*", pr.get("title") or "")
+          if not title or title[1] not in rules:
+              errors.append("Use a conventional title, e.g. feat(ui): show captions.")
+          else:
+              missing = rules[title[1]] - labels
+              if missing:
+                  errors.append("Add labels: " + ", ".join(sorted(missing)))
+          if not pr.get("assignees"):
+              errors.append("Assign the PR to its owner.")
+          if not pr.get("milestone"):
+              errors.append("Set the delivery milestone.")
+
+          # Template comments and examples inside code blocks are not evidence.
+          body = re.sub(r"<!--.*?(?:-->|\Z)", "", pr.get("body") or "", flags=re.S)
+          visible, diagram, fence = [], [], None
+          has_diagram = False
+          for line in body.splitlines():
+              if fence:
+                  if line.strip() == fence:
+                      if len(diagram) >= 2:
+                          has_diagram = True
+                      fence = None
+                  elif mermaid and line.strip() and not line.lstrip().startswith("%%"):
+                      if diagram or re.match(r"\s*(flowchart|graph|sequenceDiagram|classDiagram|stateDiagram(?:-v2)?|erDiagram|architecture-beta|C4\w+|block-beta)\b", line):
+                          diagram.append(line)
+                  continue
+              start = re.match(r"^ {0,3}(`{3,}|~{3,})(.*)$", line)
+              if start:
+                  fence, mermaid, diagram = start[1], start[2].strip() == "mermaid", []
+              else:
+                  visible.append(re.sub(r"`[^`]*`", "", line))
+          text = "\n".join(visible)
+          issue = re.search(r"(?<!\w)#[1-9]\d*\b", text)
+          reason = re.search(r"^[ \t]*No issue:[ \t]+([^\s<].*)$", text, re.I | re.M)
+          if not issue and (not reason or reason[1].strip().lower() in ("reason", "todo", "tbd", "n/a", "...")):
+              errors.append("Reference an issue (#N) or write 'No issue: <reason>'.")
+
+          scope = set(re.findall(r"^ *- +\[[xX]\] +(UI|Architecture|Neither)\b", text, re.M))
+          if not scope or ("Neither" in scope and len(scope) > 1):
+              errors.append("Check UI and/or Architecture, or check Neither alone.")
+          ui_path = r"(^|/)(ui|views|components)/.*\.(swift|js|ts|html)$|view\.swift$|\.(jsx|tsx|css|vue|storyboard)$"
+          arch_path = r"^docs/architecture(?:[./_-]|$)|\.(mmd|mermaid)$"
+          for name, pattern in [("UI", ui_path), ("Architecture", arch_path)]:
+              if name.lower() in labels or any(re.search(pattern, path, re.I) for path in paths):
+                  if name not in scope:
+                      errors.append("Check the " + name + " scope for the affected labels or files.")
+                  scope.add(name)
+          if "UI" in scope:
+              images = re.findall(r"!\[[^\]\n]{0,500}\]\(([^\s)]+)\)|<img\b[^>]{0,1000}?\bsrc=[\"']([^\"']+)[\"']", text, re.I)
+              image_url = r"(?:https://github\.com/user-attachments/assets/[\w-]+|(?:https://|(?=[\w./-]))[^:\s]+\.(?:png|jpe?g|webp|gif))(?:\?\S*)?"
+              placeholder = r"example\.(?:org|com|net|invalid)|placeholder|your[-_]image"
+              if not any(re.fullmatch(image_url, url, re.I) and not re.search(placeholder, url, re.I)
+                         for url in (md or html for md, html in images)):
+                  errors.append("Embed a UI screenshot using Markdown or an img tag.")
+          if "Architecture" in scope and not has_diagram:
+              errors.append("Include a fenced mermaid diagram with a diagram type and content.")
+          for error in errors:
+              print("::error::" + error)
+          sys.exit(bool(errors))

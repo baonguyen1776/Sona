@@ -174,6 +174,8 @@ Branch naming:
 - `poc/<name>`
 - `docs/<name>`
 - `chore/<name>`
+- `refactor/<name>`
+- `test/<name>`
 
 Follow Conventional Commits.
 
@@ -183,7 +185,45 @@ Follow Conventional Commits.
 - Never overwrite unrelated user changes.
 - Reference related GitHub issues when applicable.
 
-## 12. Definition of Done
+## 12. Pull request requirements
+
+Use `.github/PULL_REQUEST_TEMPLATE.md`. Before requesting review:
+
+1. Use a Conventional Commit title, for example `feat(ui): add caption overlay`.
+   Match the title type to its required labels:
+
+   | Type | Required labels |
+   | --- | --- |
+   | `feat` | `feature` |
+   | `fix` | `bug` |
+   | `docs` | `documentation` |
+   | `research` | `research` |
+   | `poc` | `poc` and `research` |
+   | `chore`, `refactor`, `test` | Same as the type |
+
+2. Assign the owner (yourself for solo work), set the milestone and add
+   every relevant label, including `ui` and/or `architecture` where applicable.
+   Use the active project board if one exists. Request an appropriate review
+   when available; do not claim that automated feedback is human approval.
+3. Use `Closes #N` only for work completed by the merge. Use `Refs #N` for
+   related research that should stay open. If no issue is appropriate, write
+   `No issue: <specific reason>`. Do not invent tracker links.
+4. Select the impact checkboxes truthfully. Include evidence **in the PR body**:
+   - **UI:** embed a screenshot of the real rendered change using Markdown
+     image syntax. For an existing screen, show before and after. For a new
+     screen, show the result. Identify the device and state. A mockup,
+     code sample or screenshot of GitHub settings is not UI evidence.
+   - **Architecture:** include an editable fenced `mermaid` diagram. Show
+     components, data flow and relevant failure paths. Label proposed designs
+     as proposed and preview the diagram on GitHub. A link alone is not enough.
+   - Include both for mixed changes. Select Neither only if neither applies.
+     Keep the PR in draft if required evidence is not yet available.
+5. Use fictional data. Redact personal information, tokens and private meeting
+   content **before** upload. Summarize checks run and limitations.
+6. Re-read PR metadata, rendered body and checks after creating or editing it.
+   Fix gaps or report blockers; do not merge without explicit approval.
+
+## 13. Definition of Done
 
 A task is complete when:
 
